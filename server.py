@@ -145,6 +145,9 @@ def check_timeout():
 
 async def handle(request):
     global last_request
+    if time.time() - last_request > 30:
+        outgoing_msgs.get_all()
+        command_queue.get_all()
     last_request = time.time()
     try:
         data = {}
