@@ -43,7 +43,7 @@ discord_bridge.allow_logins (Allow logging in from Discord) bool true
 discord_bridge.allow_send_to_offline_players (Allow sending direct messages from in-game to Discord) bool true
 discord_bridge.allow_whereis (Allow using whereis Discord command) bool true
 [Embed]
-# used for not logged in, banned, insufficient privs and command not found situations
+# used for not logged in, banned, insufficient privs, invalid usage and command not found situations
 discord_bridge.use_embeds_on_cmd_fail (Use embeds for command fails) bool false
 # used for status, whereis, whoami and logins
 discord_bridge.use_embeds_on_svc_cmd (Use embeds for service commands responses) bool true

@@ -81,6 +81,7 @@ discord_bridge.server_down_color = settings:get('discord_bridge.server_down_colo
 discord_bridge.password_leak_color = settings:get('discord_bridge.password_leak_color') or '#ed9d42'
 
 discord_bridge.timeout = tonumber(settings:get('dedicated_server_step') or '0.09') * 30
+discord_bridge.chatcommand_msg_time_threshold = tonumber(settings:get("chatcommand_msg_time_threshold")) or 0.1
 
 discord_bridge.channel_id_list_table = {}
 
@@ -396,10 +397,10 @@ function discord_bridge.handle_response(response)
                 end
                 break
             end
-            local xban2_banned = false
+            local xban2_banned = nil
             if discord_bridge.xban2_enabled then
                 local _, banned, record = xban.get_info(actor_name)
-                xban2_banned = (banned and record) or false
+                xban2_banned = banned and record
             end
             if minetest.get_ban_description(actor_name) ~= '' or xban2_banned then
                 if not discord_bridge.use_embeds_on_cmd_fail then
@@ -409,11 +410,18 @@ function discord_bridge.handle_response(response)
                 end
                 break
             end
+            minetest.log("verbose", "Handling in-game command from Discord " .. v.command .. " with params " .. v.params or "")
+            local do_break
+            for _, w in ipairs(minetest.registered_on_chatcommands) do
+                if w(actor_name, v.command, v.params or "") then
+                    do_break = true
+                end
+            end
+            if do_break then break end
             if commands[v.command] then
                 -- Check player privileges
                 local required_privs = commands[v.command].privs or {}
                 local player_privs = minetest.get_player_privs(actor_name)
-                local do_break
                 for priv, value in pairs(required_privs) do
                     if player_privs[priv] ~= value then
                         if not discord_bridge.use_embeds_on_cmd_fail then
@@ -437,8 +445,15 @@ function discord_bridge.handle_response(response)
                         end
                     end
                 end
+                local begin_time = os.clock()
                 local success, ret_val = commands[v.command].func(actor_name, v.params or '')
-                if ret_val then
+                local elapsed = os.clock() - begin_time
+                if ret_val ~= nil or success ~= false then
+                    local ret_val_empty = false
+                    if ret_val == nil then
+                        ret_val = ""
+                        ret_val_empty = true
+                    end
                     ret_val = discord_bridge.escape_message(ret_val, true)
                     if v.type == 'status' then
                         if not discord_bridge.use_embeds_on_svc_cmd then
@@ -459,14 +474,37 @@ function discord_bridge.handle_response(response)
                             discord_bridge.send(ret_val, v.context, 'NOT_SET')
                         end
                     else
-                        if discord_bridge.send_command_success then
-                            ret_val = (success and '✔️ ' or '❌ ') .. ret_val
+                        if elapsed >= discord_bridge.chatcommand_msg_time_threshold then
+                            if ret_val_empty then
+                                ret_val = string.format("Command execution took %.5f s", elapsed)
+                            else
+                                ret_val = ret_val .. string.format(" (%.5f s)", elapsed)
+                            end
                         end
-                        if not discord_bridge.use_embeds_on_dm_cmd then
-                            discord_bridge.send(ret_val, v.context)
-                        else
-                            discord_bridge.send(nil, v.context, discord_bridge.cmd_ret_value_color, ret_val)
+                        if ret_val ~= "" then
+                            if discord_bridge.send_command_success then
+                                ret_val = (success ~= false and '✔️ ' or '❌ ') .. ret_val
+                            end
+                            if not discord_bridge.use_embeds_on_dm_cmd then
+                                discord_bridge.send(ret_val, v.context)
+                            else
+                                discord_bridge.send(nil, v.context, discord_bridge.cmd_ret_value_color, ret_val)
+                            end
                         end
+                    end
+                else
+                    local chatcommand_help = "/" .. v.command
+                    if commands[v.command].params and commands[v.command].params ~= "" then
+                        chatcommand_help = chatcommand_help .. " " .. commands[v.command].params
+                    end
+                    if commands[v.command]["description"] and commands[v.command]["description"] ~= "" then
+                        chatcommand_help = chatcommand_help .. ": " .. commands[v.command].description
+                    end
+                    chatcommand_help = discord_bridge.escape_message(chatcommand_help, true)
+                    if not discord_bridge.use_embeds_on_cmd_fail then
+                        discord_bridge.send("⚠️ Invalid command usage.\n" .. chatcommand_help, v.context)
+                    else
+                        discord_bridge.send("Invalid command usage.", v.context, discord_bridge.cmd_ret_value_color, chatcommand_help)
                     end
                 end
                 minetest.chat_send_player = old_chat_send_player
