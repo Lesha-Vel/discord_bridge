@@ -421,18 +421,15 @@ function discord_bridge.handle_response(response)
             if commands[v.command] then
                 -- Check player privileges
                 local required_privs = commands[v.command].privs or {}
-                local player_privs = minetest.get_player_privs(actor_name)
-                for priv, value in pairs(required_privs) do
-                    if player_privs[priv] ~= value then
-                        if not discord_bridge.use_embeds_on_cmd_fail then
-                            discord_bridge.send('⚠️ Insufficient privileges.', v.context)
-                        else
-                            discord_bridge.send('Insufficient privileges.', v.context, discord_bridge.svc_dms_privs_color)
-                        end
-                        do_break = true
+                local privs_check_success, missing_privs = minetest.check_player_privs(actor_name, required_privs)
+                if not privs_check_success then
+                    if not discord_bridge.use_embeds_on_cmd_fail then
+                        discord_bridge.send('⚠️ Insufficient privileges, missing: ' .. table.concat(missing_privs, ", "), v.context)
+                    else
+                        discord_bridge.send('Insufficient privileges, missing: ' .. table.concat(missing_privs, ", "), v.context, discord_bridge.svc_dms_privs_color)
                     end
+                    break
                 end
-                if do_break then break end
                 local old_chat_send_player = minetest.chat_send_player
                 minetest.chat_send_player = function(name, message)
                     old_chat_send_player(name, message)
