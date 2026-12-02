@@ -83,6 +83,9 @@ discord_bridge.password_leak_color = settings:get('discord_bridge.password_leak_
 discord_bridge.timeout = tonumber(settings:get('dedicated_server_step') or '0.09') * 30
 discord_bridge.chatcommand_msg_time_threshold = tonumber(settings:get("chatcommand_msg_time_threshold")) or 0.1
 
+discord_bridge.irc_enabled = minetest.get_modpath("irc")
+discord_bridge.xban2_enabled = minetest.get_modpath("xban2")
+
 discord_bridge.channel_id_list_table = {}
 
 for _,v in ipairs(string.split(discord_bridge.channel_id_list, ',%s?', false, -1, true)) do
@@ -168,6 +171,46 @@ minetest.override_chatcommand('msg', {
         return discord_bridge.old_msg_func(name, param)
     end
 })
+end
+
+discord_bridge.old_ban_func = minetest.registered_chatcommands["ban"].func
+minetest.override_chatcommand("ban", {
+    func = function (name, param)
+        local success, result = discord_bridge.old_ban_func(name, param)
+        if success and discord_bridge.authenticated_users_ids[param] then
+            discord_bridge.register_logout(discord_bridge.authenticated_users_ids[param])
+        end
+        return success, result
+    end
+})
+
+if discord_bridge.xban2_enabled then
+	discord_bridge.old_xban_func = minetest.registered_chatcommands["xban"].func
+	minetest.override_chatcommand("xban", {
+        func = function (name, param)
+            local success, result = discord_bridge.old_xban_func(name, param)
+            if success then
+                local player = param:match("^(%S+).+")
+                if discord_bridge.authenticated_users_ids[player] then
+                    discord_bridge.register_logout(discord_bridge.authenticated_users_ids[player])
+                end
+            end
+            return success, result
+        end
+    })
+	discord_bridge.old_xtempban_func = minetest.registered_chatcommands["xtempban"].func
+	minetest.override_chatcommand("xtempban", {
+        func = function (name, param)
+            local success, result = discord_bridge.old_xtempban_func(name, param)
+            if success then
+                local player = param:match("^(%S+).+")
+                if discord_bridge.authenticated_users_ids[player] then
+                    discord_bridge.register_logout(discord_bridge.authenticated_users_ids[player])
+                end
+            end
+            return success, result
+        end
+    })
 end
 
 minetest.register_chatcommand("dc_send", {
@@ -321,9 +364,6 @@ minetest.after(0, function ()
     minetest.remove_player('discord_relay')
     minetest.remove_player_auth('discord_relay')
 end)
-
-discord_bridge.irc_enabled = minetest.get_modpath("irc")
-discord_bridge.xban2_enabled = minetest.get_modpath("xban2")
 
 discord_bridge.msg_queue = ''
 
@@ -523,7 +563,12 @@ function discord_bridge.handle_response(response)
             if authdata then
                 result = minetest.check_password_entry(v.username, authdata.password, v.password)
             end
-            if result then
+            local banned = minetest.get_ban_description(v.username) ~= ''
+            if discord_bridge.xban2_enabled then
+                local _, xbanned, record = xban.get_info(v.username)
+                banned = banned or (xbanned and record)
+            end
+            if result and not banned then
                 if discord_bridge.authenticated_users[v.user_id] then
                     discord_bridge.authenticated_users_ids[discord_bridge.authenticated_users[v.user_id]] = nil
                 end
@@ -537,6 +582,12 @@ function discord_bridge.handle_response(response)
                 else
                     discord_bridge.send('Login successful.', nil, discord_bridge.login_success_color, nil, v.user_id)
                 end
+            elseif result then
+                if not discord_bridge.use_embeds_on_login then
+                    discord_bridge.send('⚠️ You are banned.', v.context, nil, nil, v.user_id)
+                else
+                    discord_bridge.send('You are banned.', v.context, discord_bridge.svc_dms_banned_color, nil, v.user_id)
+                end
             else
                 if not discord_bridge.use_embeds_on_login then
                     discord_bridge.send('🔴 Login failed.', nil, nil, nil, v.user_id)
@@ -544,11 +595,13 @@ function discord_bridge.handle_response(response)
                     discord_bridge.send('Login failed.', nil, discord_bridge.login_fail_color, nil, v.user_id)
                 end
             end
-            minetest.log('action', 'Discord login: ' .. v.user_id .. ':' .. v.dc_name .. ':' .. v.dc_nick .. ':' .. v.username .. ':' .. (result and "success" or "failed"))
+            minetest.log('action', 'Discord login: ' .. v.user_id .. ':' .. v.dc_name .. ':' .. v.dc_nick ..
+                ':' .. v.username .. ':' .. (result and (banned and "banned" or "success") or "failed"))
             if discord_bridge.login_file ~= '' then
                 local f, err = io.open(minetest.get_worldpath() .. '/' .. discord_bridge.login_file, 'a')
                 if f then
-                    f:write(v.user_id .. ':' .. v.dc_name .. ':' .. v.dc_nick .. ':' .. v.username .. ':' .. os.date('!%Y-%m-%dT%H:%M:%SZ') .. ':' .. tostring(result) .. '\n')
+                    f:write(v.user_id .. ':' .. v.dc_name .. ':' .. v.dc_nick .. ':' .. v.username .. ':' ..
+                        os.date('!%Y-%m-%dT%H:%M:%SZ') .. ':' .. (result and (banned and "banned" or "success") or "failed") .. '\n')
                     f:close()
                 else
                     minetest.log("error", "login file write failed: " .. tostring(err))
