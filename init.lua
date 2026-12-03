@@ -145,7 +145,7 @@ function discord_bridge.escape_message(str, always)
 end
 
 if discord_bridge.allow_send_to_offline_players then
-discord_bridge.old_msg_func = minetest.registered_chatcommands['msg'].func
+discord_bridge.old_msg_func = minetest.registered_chatcommands.msg.func
 minetest.override_chatcommand('msg', {
     func = function(name, param)
         local target_player, message = param:match('^(%S+)%s(.+)$')
@@ -173,7 +173,7 @@ minetest.override_chatcommand('msg', {
 })
 end
 
-discord_bridge.old_ban_func = minetest.registered_chatcommands["ban"].func
+discord_bridge.old_ban_func = minetest.registered_chatcommands.ban.func
 minetest.override_chatcommand("ban", {
     func = function (name, param)
         local success, result = discord_bridge.old_ban_func(name, param)
@@ -185,7 +185,7 @@ minetest.override_chatcommand("ban", {
 })
 
 if discord_bridge.xban2_enabled then
-	discord_bridge.old_xban_func = minetest.registered_chatcommands["xban"].func
+	discord_bridge.old_xban_func = minetest.registered_chatcommands.xban.func
 	minetest.override_chatcommand("xban", {
         func = function (name, param)
             local success, result = discord_bridge.old_xban_func(name, param)
@@ -198,7 +198,7 @@ if discord_bridge.xban2_enabled then
             return success, result
         end
     })
-	discord_bridge.old_xtempban_func = minetest.registered_chatcommands["xtempban"].func
+	discord_bridge.old_xtempban_func = minetest.registered_chatcommands.xtempban.func
 	minetest.override_chatcommand("xtempban", {
         func = function (name, param)
             local success, result = discord_bridge.old_xtempban_func(name, param)
@@ -400,7 +400,6 @@ function discord_bridge.handle_response(response)
     local data = response.data
     if data == '' or data == nil then return end
     if data == 'NO_SETUP' then
-        discord_bridge.server_config['saved_logins'] = discord_bridge.mod_storage:get_string('saved_logins')
         discord_bridge.http.fetch_async({
             url = discord_bridge.host .. ':' .. discord_bridge.port .. '/setup',
             timeout = discord_bridge.timeout,
@@ -534,7 +533,7 @@ function discord_bridge.handle_response(response)
                     if commands[v.command].params and commands[v.command].params ~= "" then
                         chatcommand_help = chatcommand_help .. " " .. commands[v.command].params
                     end
-                    if commands[v.command]["description"] and commands[v.command]["description"] ~= "" then
+                    if commands[v.command].description and commands[v.command].description ~= "" then
                         chatcommand_help = chatcommand_help .. ": " .. commands[v.command].description
                     end
                     chatcommand_help = discord_bridge.escape_message(chatcommand_help, true)
@@ -655,21 +654,21 @@ function discord_bridge.send(message, id, embed_color, embed_description, userid
         type = 'DISCORD_RELAY_MESSAGE'
     }
     if message then
-        data['content'] = message
+        data.content = message
     else
-        data['content'] = nil
+        data.content = nil
     end
     if id then
-        data['context'] = id
+        data.context = id
     end
     if embed_color then
-        data['embed_color'] = embed_color
+        data.embed_color = embed_color
     end
     if embed_description then
-        data['embed_description'] = embed_description
+        data.embed_description = embed_description
     end
     if userid then
-        data['userid'] = userid
+        data.userid = userid
     end
     discord_bridge.http.fetch({
         url = discord_bridge.host .. ':' .. discord_bridge.port,
@@ -715,7 +714,7 @@ minetest.register_on_chat_message(function(name, message)
     discord_bridge.send_buffered(discord_bridge.outgoing_message_format:format(name:gsub("_", "\\_"), discord_bridge.escape_message(message)))
 end)
 
-discord_bridge.old_me_func = minetest.registered_chatcommands['me'].func
+discord_bridge.old_me_func = minetest.registered_chatcommands.me.func
 minetest.override_chatcommand('me', {
     func = function(name, param)
         discord_bridge.send_buffered('\\* ' .. name:gsub("_", "\\_") .. ' ' .. discord_bridge.escape_message(param))
