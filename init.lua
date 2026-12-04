@@ -568,6 +568,12 @@ function discord_bridge.handle_response(response)
                 banned = banned or (xbanned and record)
             end
             if result and not banned then
+                if discord_bridge.authenticated_users_ids[v.username] then
+                    discord_bridge.authenticated_users[discord_bridge.authenticated_users_ids[v.username]] = nil
+                    discord_bridge.authenticated_users_names[discord_bridge.authenticated_users_ids[v.username]] = nil
+                    discord_bridge.authenticated_users_timestamps[discord_bridge.authenticated_users_ids[v.username]] = nil
+                    discord_bridge.authenticated_users_ids[v.user_id] = nil
+                end
                 if discord_bridge.authenticated_users[v.user_id] then
                     discord_bridge.authenticated_users_ids[discord_bridge.authenticated_users[v.user_id]] = nil
                 end
