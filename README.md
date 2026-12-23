@@ -1,8 +1,15 @@
 ## Luanti-Discord Relay `[discord_bridge]`
-[![Build Docker Images](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml/badge.svg?branch=master)](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml)
+[![Build Docker Images](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml/badge.svg?branch=master)](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml) [![ContentDB](https://content.luanti.org/packages/Lesha_Vel/discord_bridge/shields/downloads/)](https://content.luanti.org/packages/Lesha_Vel/discord_bridge/)
+
+# the following releases introducing breaking changes:
+1. 0.0.13
+2. 0.0.15
+3. 0.0.16
 # THIS README FILE IS WORK IN PROGRESS, will be fixed soon
 
 ## before release, `discord_bridge_version` has to be updated in both `init.lua` and `server.py`, also in `.github/workflows/image.yml` tag need to be updated
+
+docker/podman image is also available here `ghcr.io/lesha-vel/discord_bridge`, tags available are `master` for master branch and `latest` for latest stable version, also tagged with current version name, versions older than stable are no longer maintained and have to be avoided
 
 A feature-filled Discord relay for Luanti, supporting:
 
