@@ -1,8 +1,8 @@
 ## Luanti-Discord Relay `[discord_bridge]`
-
+[![Build Docker Images](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml/badge.svg?branch=master)](https://github.com/Lesha-Vel/discord_bridge/actions/workflows/image.yml)
 # THIS README FILE IS WORK IN PROGRESS, will be fixed soon
 
-## before release, `discord_bridge_version` has to be updated in both `init.lua` and `server.py`
+## before release, `discord_bridge_version` has to be updated in both `init.lua` and `server.py`, also in `.github/workflows/image.yml` tag need to be updated
 
 A feature-filled Discord relay for Luanti, supporting:
 
