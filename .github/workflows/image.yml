@@ -1,0 +1,142 @@
+name: Build Docker Images
+
+# setup:
+# repo description need to be set
+# BRANCH LIST tag need to be bumped updated every release
+# create a Fine-grained personal access token with the following settings
+# Expiration: No expiration
+# Repository access: Only select repositories
+# Permissions: Variables: Read and write
+# then save the token to repo secrets as VARS_TOKEN
+on:
+  schedule:
+  - cron: "43 8,20 * * *"
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  check-updates:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.check-updates.outputs.changed }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+      - name: check for updates
+        id: check-updates
+        env:
+          GH_TOKEN: ${{ secrets.VARS_TOKEN }}
+        run: |
+          CHECK_RESULT="changed=false"
+          PREVIOUS_IMAGE_VERSION="${{ vars.PYTHON_IMAGE_VERSION }}"
+          IMAGE_VERSION=$(docker buildx imagetools inspect python:3.13-alpine --format '{{json .Manifest.Digest}}' | tr -d '"')
+          if [ "$PREVIOUS_IMAGE_VERSION" != "$IMAGE_VERSION" ]; then
+            echo image updated
+            CHECK_RESULT="changed=true"
+          fi
+          gh variable set PYTHON_IMAGE_VERSION -b "$IMAGE_VERSION"
+
+          PREVIOUS_DISCORDPY_VERSION="${{ vars.DISCORDPY_VER }}"
+          DISCORDPY_VERSION=$(curl -s https://pypi.org/pypi/discord.py/json | jq -r .info.version)
+          if [ "$PREVIOUS_DISCORDPY_VERSION" != "$DISCORDPY_VERSION" ]; then
+            echo discord.py updated
+            CHECK_RESULT="changed=true"
+          fi
+          gh variable set DISCORDPY_VER -b "$DISCORDPY_VERSION"
+
+          PREVIOUS_AIOHTTP_VERSION="${{ vars.AIOHTTP_VER }}"
+          AIOHTTP_VERSION=$(curl -s https://pypi.org/pypi/aiohttp/json | jq -r .info.version)
+          if [ "$PREVIOUS_AIOHTTP_VERSION" != "$AIOHTTP_VERSION" ]; then
+            echo aiohttp updated
+            CHECK_RESULT="changed=true"
+          fi
+          gh variable set AIOHTTP_VER -b "$AIOHTTP_VERSION"
+
+          PREVIOUS_LAST_RUN="${{ vars.LAST_RUN }}"
+          # run only on Saturdays (date +%w) and only if didn't run for more than 4 days (86400 * 4 = 345600)
+          if [ `date +%w` == 5 -a "${PREVIOUS_LAST_RUN:-0}" -lt $(( `date +%s` - 345600 )) ]; then
+            gh variable set LAST_RUN -b $(date +%s)
+            echo planned run
+            CHECK_RESULT="changed=true"
+          fi
+
+          echo "$CHECK_RESULT" >> "$GITHUB_OUTPUT"
+  build-image:
+    needs: check-updates
+    if: needs.check-updates.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # BRANCH LIST: this need to be updated every release
+        branch: [master, 0.0.15]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.branch }}
+      - name: Log in to the Container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          labels: |
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.title=Luanti-Discord Relay (discord_bridge)
+          annotations: |
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.title=Luanti-Discord Relay (discord_bridge)
+      - name: Get repo lowercase name
+        id: repo_lowercase
+        env:
+          ORIGINAL_NAME: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}'
+        run: echo "imagename=${ORIGINAL_NAME,,}" >> $GITHUB_OUTPUT
+      - name: create tag list
+        id: tag_list
+        run: |
+          if [[ ${{ matrix.branch }} == master ]]; then
+            echo "tags=${{ steps.repo_lowercase.outputs.imagename }}:${{ matrix.branch }}" >> $GITHUB_OUTPUT
+          else
+            {
+              echo "tags<<END"
+              echo "${{ steps.repo_lowercase.outputs.imagename }}:${{ matrix.branch }}"
+              echo "${{ steps.repo_lowercase.outputs.imagename }}:latest"
+              echo "END"
+            } >> $GITHUB_OUTPUT
+          fi
+      - name: Build and push Docker image
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.tag_list.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          platforms: linux/amd64,linux/arm64
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME}}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
