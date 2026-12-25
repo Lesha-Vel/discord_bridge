@@ -59,7 +59,7 @@ jobs:
 
           PREVIOUS_LAST_RUN="${{ vars.LAST_RUN }}"
           # run only on Saturdays (date +%w) and only if didn't run for more than 4 days (86400 * 4 = 345600)
-          if [ `date +%w` == 5 -a "${PREVIOUS_LAST_RUN:-0}" -lt $(( `date +%s` - 345600 )) ]; then
+          if [ `date +%w` == 6 -a "${PREVIOUS_LAST_RUN:-0}" -lt $(( `date +%s` - 345600 )) ]; then
             gh variable set LAST_RUN -b $(date +%s)
             echo planned run
             CHECK_RESULT="changed=true"
