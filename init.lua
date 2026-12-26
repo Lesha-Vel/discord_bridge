@@ -151,12 +151,12 @@ minetest.override_chatcommand('msg', {
         local target_player, message = param:match('^(%S+)%s(.+)$')
         if discord_bridge.authenticated_users_ids[target_player] then
             minetest.log('action', 'DM from ' .. name .. ' to a discord user ' .. target_player .. ': ' .. message)
-            message = minetest.format_chat_message(name:gsub('_', '\\_'), discord_bridge.escape_message(message))
+            local msg = minetest.format_chat_message(name:gsub('_', '\\_'), discord_bridge.escape_message(message))
             local data = {
                 type = 'DISCORD_DIRECT_MESSAGE',
                 playername = target_player,
                 id = discord_bridge.authenticated_users_ids[target_player],
-                content = minetest.strip_escapes(message)
+                content = minetest.strip_escapes(msg)
             }
             discord_bridge.http.fetch({
                 url = discord_bridge.host .. ':' .. discord_bridge.port,
