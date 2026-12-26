@@ -8,10 +8,12 @@ name: Build Docker Images
 # Repository access: Only select repositories
 # Permissions: Variables: Read and write
 # then save the token to repo secrets as VARS_TOKEN
+# note: any of the version variables can be changed to force update the image
 on:
   schedule:
   - cron: "43 8,20 * * *"
   workflow_dispatch:
+  push:
 
 env:
   REGISTRY: ghcr.io
@@ -62,6 +64,11 @@ jobs:
           if [ `date +%w` == 6 -a "${PREVIOUS_LAST_RUN:-0}" -lt $(( `date +%s` - 345600 )) ]; then
             gh variable set LAST_RUN -b $(date +%s)
             echo planned run
+            CHECK_RESULT="changed=true"
+          fi
+
+          if [ ${{ github.event_name }} == "push" ]; then
+            echo pushed
             CHECK_RESULT="changed=true"
           fi
 
