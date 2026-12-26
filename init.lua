@@ -190,7 +190,7 @@ if discord_bridge.xban2_enabled then
         func = function (name, param)
             local success, result = discord_bridge.old_xban_func(name, param)
             if success then
-                local player = param:match("^(%S+).+")
+                local player = param:match("^%S+")
                 if discord_bridge.authenticated_users_ids[player] then
                     discord_bridge.register_logout(discord_bridge.authenticated_users_ids[player])
                 end
@@ -203,7 +203,7 @@ if discord_bridge.xban2_enabled then
         func = function (name, param)
             local success, result = discord_bridge.old_xtempban_func(name, param)
             if success then
-                local player = param:match("^(%S+).+")
+                local player = param:match("^%S+")
                 if discord_bridge.authenticated_users_ids[player] then
                     discord_bridge.register_logout(discord_bridge.authenticated_users_ids[player])
                 end
