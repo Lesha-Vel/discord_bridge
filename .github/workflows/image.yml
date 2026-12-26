@@ -80,7 +80,7 @@ jobs:
       fail-fast: false
       matrix:
         # BRANCH LIST: this need to be updated every release
-        branch: [master, 0.0.15]
+        branch: [master, 0.0.16]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,5 +1,5 @@
 local discord_bridge = {}
-discord_bridge.protocol_version = '0.0.16-dev'
+discord_bridge.protocol_version = '0.0.16'
 discord_bridge.http = minetest.request_http_api()
 local settings = minetest.settings
 
