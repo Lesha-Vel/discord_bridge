@@ -12,7 +12,7 @@ from aiohttp import web
 from discord import ui
 from discord.ext import commands
 
-protocol_version = '0.0.16'
+protocol_version = '0.0.17-dev'
 version_mismatch = False
 
 warnings.filterwarnings('ignore', 'Changing state of started or joined application is deprecated', DeprecationWarning)
