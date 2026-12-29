@@ -1031,10 +1031,7 @@ discord_bridge.setup_ongoing = nil
 discord_bridge.setup_timer = 0
 discord_bridge.setup_failed_attemps = 0
 core.register_globalstep(function(dtime)
-	if discord_bridge.setup_completed then
-		return
-	end
-	if not dtime then
+	if discord_bridge.setup_completed or not dtime then
 		return
 	end
 	if discord_bridge.setup_failed_attemps > 30 then
