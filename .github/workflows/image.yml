@@ -26,9 +26,12 @@ jobs:
       contents: read
     outputs:
       changed: ${{ steps.check-updates.outputs.changed }}
+      matrix: ${{ steps.check-updates.outputs.matrix }}
     steps:
       - name: checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: check for updates
         id: check-updates
         env:
@@ -73,14 +76,21 @@ jobs:
           fi
 
           echo "$CHECK_RESULT" >> "$GITHUB_OUTPUT"
+
+          OUTPUT_MATRIX="[\"master\"]"
+          if [[ ${{ github.ref_name }} == "latest" ]] || [[ ${{ github.event_name }} != "push" ]]; then
+            git switch -C latest --track origin/latest
+            OUTPUT_MATRIX="[\"master\", \"$(git describe --tags --abbrev=0 latest)\"]"
+            echo push latest or workflow_dispatch or schedule
+          fi
+          echo "matrix=${OUTPUT_MATRIX}" >> $GITHUB_OUTPUT
   build-image:
     needs: check-updates
     if: needs.check-updates.outputs.changed == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # BRANCH LIST: this need to be updated every release
-        branch: [master, 0.0.16]
+        branch: ${{ fromJson(needs.check-updates.outputs.matrix) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
